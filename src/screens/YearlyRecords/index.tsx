@@ -3,26 +3,20 @@ import { FlatList, View } from "react-native";
 import { createStyles } from "./styles";
 import { useTheme } from "../../hooks/useTheme";
 import AccessButton from "../../components/AccessButton";
-import Typography from "../../components/Typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { recordsRepository } from "../../database/repositories/recordsRepository";
 import Header from "../../components/Header";
 import Selector from "../../components/Selector";
 import SummaryCard from "../../components/SummaryCard";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { formatCents } from "../../utils/currency";
+import { formatMonthName } from "../../utils/date";
+import type { AppNavigation } from "../../routes/types";
+import type { IconName } from "../../types/icon";
 
 type MonthEntry = { month: number; income: number; outcome: number };
 
-function getMonthName(monthIndex: number): string {
-    const month = new Date(2000, monthIndex, 1).toLocaleString("pt-BR", { month: "long" });
-
-    return month.charAt(0).toUpperCase() + month.slice(1);
-}
-
-const ZODIAC_ICONS: (keyof typeof MaterialCommunityIcons.glyphMap)[] = [
+const ZODIAC_ICONS: IconName[] = [
     "zodiac-capricorn",
     "zodiac-aquarius",
     "zodiac-pisces",
@@ -40,7 +34,7 @@ const ZODIAC_ICONS: (keyof typeof MaterialCommunityIcons.glyphMap)[] = [
 export default function YearlyRecords() {
     const { theme } = useTheme();
     const styles = createStyles(theme);
-    const navigation = useNavigation<NativeStackNavigationProp<any>>();
+    const navigation = useNavigation<AppNavigation>();
 
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
     const [months, setMonths] = useState<MonthEntry[]>([]);
@@ -89,6 +83,8 @@ export default function YearlyRecords() {
                         label={selectedYear.toString()}
                         onPrev={() => changeYear(-1)}
                         onNext={() => changeYear(1)}
+                        prevLabel="Ano anterior"
+                        nextLabel="Próximo ano"
                     />
                 </View>
 
@@ -106,7 +102,7 @@ export default function YearlyRecords() {
                 keyExtractor={(item) => item.month.toString()}
                 renderItem={({ item }) => (
                     <AccessButton
-                        title={getMonthName(item.month)}
+                        title={formatMonthName(item.month)}
                         icon={ZODIAC_ICONS[item.month]}
                         onPress={(item.income > 0 || item.outcome > 0) ? () => navigation.navigate("MonthlyRecords", { month: item.month, year: selectedYear }) : undefined}
                     >

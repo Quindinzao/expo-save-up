@@ -1,35 +1,25 @@
 import React, { useCallback, useState } from "react";
 import { FlatList, View, TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation, useRoute, RouteProp, useFocusEffect } from "@react-navigation/native";
+import { useNavigation, useRoute, useFocusEffect } from "@react-navigation/native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { createStyles } from "./styles";
 import { useTheme } from "../../hooks/useTheme";
 import Typography from "../../components/Typography";
-import Button from "../../components/Button";
 import { recordsRepository, RecordWithCategory } from "../../database/repositories/recordsRepository";
 import { formatCents } from "../../utils/currency";
-import { parseISODate } from "../../utils/date";
+import { formatDateLong } from "../../utils/date";
+import type { AppNavigation, AppRoute } from "../../routes/types";
+import type { IconName } from "../../types/icon";
 import Header from "../../components/Header";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import FormFooter from "../../components/FormFooter";
-
-type DailyRecordsRouteProp = RouteProp<{ DailyRecords: { date: string } }, 'DailyRecords'>;
-
-function formatDate(dateStr: string): string {
-    return parseISODate(dateStr).toLocaleDateString("pt-BR", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric"
-    });
-}
 
 export default function DailyRecords() {
     const { theme } = useTheme();
     const styles = createStyles(theme);
-    const navigation = useNavigation<NativeStackNavigationProp<any>>();
-    const route = useRoute<DailyRecordsRouteProp>();
+    const navigation = useNavigation<AppNavigation>();
+    const route = useRoute<AppRoute<"DailyRecords">>();
     const { date } = route.params;
 
     const [records, setRecords] = useState<RecordWithCategory[]>([]);
@@ -52,11 +42,12 @@ export default function DailyRecords() {
                 onBack={() => navigation.goBack()}
                 rightAction={{
                     icon: "plus",
-                    onPress: () => navigation.navigate("AddRecord", { date: date })
+                    onPress: () => navigation.navigate("AddRecord", { date }),
+                    accessibilityLabel: "Adicionar registro",
                 }}
             />
             <Typography variant="h2" style={[styles.title, { paddingHorizontal: 16, marginTop: 8 }]}>
-                {formatDate(date)}
+                {formatDateLong(date)}
             </Typography>
 
             <FlatList<RecordWithCategory>
@@ -72,7 +63,7 @@ export default function DailyRecords() {
                     >
                         <View style={[styles.iconContainer, { backgroundColor: item.category_color + '20' }]}>
                             <MaterialCommunityIcons
-                                name={item.category_icon as any}
+                                name={item.category_icon as IconName}
                                 size={24}
                                 color={item.category_color}
                             />
@@ -85,7 +76,7 @@ export default function DailyRecords() {
                             variant="h4"
                             style={[
                                 styles.amount,
-                                { color: item.type === "incoming" ? "#4CAF50" : theme.colors.text }
+                                { color: item.type === "incoming" ? theme.colors.success : theme.colors.text }
                             ]}
                         >
                             {item.type === "incoming" ? "+" : "-"} {formatCents(item.amount)}
@@ -102,7 +93,7 @@ export default function DailyRecords() {
             />
             <FormFooter
                 onPressButton={() => navigation.goBack()}
-                textButton="Voltar para a tela inicial"
+                textButton="Voltar"
             />
         </SafeAreaView>
     );

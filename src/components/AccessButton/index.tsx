@@ -1,6 +1,7 @@
 import React from "react";
 import { TouchableOpacity, StyleProp, View, ViewStyle } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import type { IconName } from "../../types/icon";
 
 import Typography from "../Typography";
 import { useTheme } from "../../hooks/useTheme";
@@ -12,7 +13,7 @@ interface AccessButtonProps {
     children?: string;
     description?: string | null;
     day?: string;
-    icon?: keyof typeof MaterialCommunityIcons.glyphMap;
+    icon?: IconName;
     onPress?: () => void;
     style?: StyleProp<ViewStyle>;
     variant?: "default" | "error";
@@ -41,6 +42,8 @@ export default function AccessButton({
                 activeOpacity={0.7}
                 onPress={onPress}
                 disabled={!onPress}
+                accessibilityRole={onPress ? "button" : undefined}
+                accessibilityLabel={[displayTitle, description].filter(Boolean).join(", ")}
                 style={[styles.container, style]}
             >
                 {(icon || day) && (

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { createStyles } from "./styles";
 import { useTheme } from "../../hooks/useTheme";
 import TextField from "../../components/TextField";
@@ -10,7 +10,6 @@ import {
     recordsRepository,
     RecordInput,
     RecurrenceScope,
-    TransactionRecord,
 } from "../../database/repositories/recordsRepository";
 import { categoriesRepository } from "../../database/repositories/categoryRepository";
 import { RepeatType } from "../../database/recurrence";
@@ -21,12 +20,7 @@ import DateField from "../../components/DateField";
 import ChoiceModal from "../../components/ChoiceModal";
 import { parseCurrencyInput } from "../../utils/currency";
 import { todayISO } from "../../utils/date";
-
-type AddRecordParams = {
-    date?: string;
-    record?: TransactionRecord;
-    occurrenceDate?: string;
-};
+import type { AppNavigation, AppRoute } from "../../routes/types";
 
 type PendingAction = "save" | "delete" | null;
 
@@ -45,8 +39,8 @@ const repeatOptions: DropdownOption[] = [
 export default function AddRecord() {
     const { theme } = useTheme();
     const styles = createStyles(theme);
-    const navigation = useNavigation();
-    const route = useRoute<RouteProp<{ params: AddRecordParams }>>();
+    const navigation = useNavigation<AppNavigation>();
+    const route = useRoute<AppRoute<"AddRecord">>();
     const editingRecord = route.params?.record;
     const occurrenceDate = route.params?.occurrenceDate ?? editingRecord?.date;
     const isRecurring = Boolean(editingRecord?.repeat);
@@ -183,7 +177,8 @@ export default function AddRecord() {
                 onBack={navigation.goBack}
                 rightAction={editingRecord ? {
                     icon: "trash-can-outline",
-                    onPress: handleDeleteRecord
+                    onPress: handleDeleteRecord,
+                    accessibilityLabel: "Excluir registro",
                 } : undefined}
             />
 

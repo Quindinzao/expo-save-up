@@ -2,7 +2,7 @@ import { db } from "../db";
 import { createBaseRepository } from "./baseRepository";
 import { newId } from "../../utils/id";
 
-const base = createBaseRepository("categories", db);
+const base = createBaseRepository<Category>("categories", db);
 
 export type CategoryType = "incoming" | "outgoing";
 
@@ -30,15 +30,9 @@ export function isDefaultCategory(id: string): boolean {
 }
 
 export const categoriesRepository = {
-    ...base,
+    getAll: base.getAll,
 
-    getAll: (): Category[] => {
-        return db.getAllSync<Category>(`SELECT * FROM categories`);
-    },
-
-    getById: (id: string): Category | null => {
-        return db.getFirstSync<Category>(`SELECT * FROM categories WHERE id = ?`, [id]);
-    },
+    getById: base.getById,
 
     getByType: (type: CategoryType): Category[] => {
         return db.getAllSync<Category>(`SELECT * FROM categories WHERE type = ?`, [type]);

@@ -13,4 +13,8 @@ export const createStyles = (theme: Theme) => StyleSheet.create({
         gap: theme.spacing.s24,
         alignItems: "center"
     },
+    dataSection: {
+        gap: theme.spacing.s08,
+        marginTop: theme.spacing.s08,
+    },
 });

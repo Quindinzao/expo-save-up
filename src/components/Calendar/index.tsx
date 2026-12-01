@@ -1,5 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
+import { StyleProp, View, ViewStyle } from 'react-native';
 import { Calendar as RNCalendar, LocaleConfig, CalendarProps as RNCalendarProps } from 'react-native-calendars';
 import { useTheme } from '../../hooks/useTheme';
 import { createStyles } from './styles';
@@ -18,7 +18,7 @@ LocaleConfig.locales['pt-br'] = {
 LocaleConfig.defaultLocale = 'pt-br';
 
 interface CalendarProps extends RNCalendarProps {
-  containerStyle?: any;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export default function Calendar({ containerStyle, ...rest }: CalendarProps) {

@@ -37,6 +37,9 @@ export default function ColorSelector({ label, value, onSelect }: ColorSelectorP
                         ]}
                         onPress={() => onSelect(color)}
                         activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Cor ${color}`}
+                        accessibilityState={{ selected: value === color }}
                     >
                         {value === color && (
                             <MaterialCommunityIcons

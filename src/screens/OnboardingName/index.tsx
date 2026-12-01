@@ -6,13 +6,13 @@ import { createStyles } from "./styles";
 import { useTheme } from "../../hooks/useTheme";
 import Typography from "../../components/Typography";
 import TextField from "../../components/TextField";
-import Button from "../../components/Button";
 import FormFooter from "../../components/FormFooter";
+import type { AppNavigation } from "../../routes/types";
 
 export default function OnboardingName() {
     const { theme } = useTheme();
     const styles = createStyles(theme);
-    const navigation = useNavigation<any>();
+    const navigation = useNavigation<AppNavigation>();
     const [name, setName] = useState("");
 
     function handleNext() {

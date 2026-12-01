@@ -5,26 +5,20 @@ import { useTheme } from "../../hooks/useTheme";
 import AccessButton from "../../components/AccessButton";
 import Typography from "../../components/Typography";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation, useRoute, RouteProp, useFocusEffect } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useNavigation, useRoute, useFocusEffect } from "@react-navigation/native";
 import { DayTotals, recordsRepository } from "../../database/repositories/recordsRepository";
 import { formatCents } from "../../utils/currency";
-import { parseISODate, todayISO, toMonthKey } from "../../utils/date";
+import { formatDayOfMonth, formatMonthName, todayISO, toMonthKey } from "../../utils/date";
+import type { AppNavigation, AppRoute } from "../../routes/types";
 import Header from "../../components/Header";
 import Selector from "../../components/Selector";
 import SummaryCard from "../../components/SummaryCard";
 
-function formatDay(dateStr: string): string {
-    return parseISODate(dateStr).toLocaleDateString("pt-BR", {
-        day: "2-digit",
-    });
-}
-
 export default function MonthlyRecords() {
     const { theme } = useTheme();
     const styles = createStyles(theme);
-    const navigation = useNavigation<NativeStackNavigationProp<any>>();
-    const route = useRoute<RouteProp<{ params: { month?: number; year?: number } }>>();
+    const navigation = useNavigation<AppNavigation>();
+    const route = useRoute<AppRoute<"MonthlyRecords">>();
 
     const initialDate = route.params?.year && route.params?.month !== undefined 
         ? new Date(route.params.year, route.params.month) 
@@ -51,7 +45,7 @@ export default function MonthlyRecords() {
         setSelectedDate(new Date(selectedDate.getFullYear(), selectedDate.getMonth() + offset, 1));
     };
 
-    const monthLabel = selectedDate.toLocaleString("pt-BR", { month: "long" });
+    const monthLabel = formatMonthName(selectedDate.getMonth());
     const yearLabel = selectedDate.getFullYear().toString();
 
     const balance = monthTotals.income - monthTotals.outcome;
@@ -70,7 +64,8 @@ export default function MonthlyRecords() {
                 onBack={() => navigation.goBack()} 
                 rightAction={{
                     icon: "plus",
-                    onPress: handleAddRecord
+                    onPress: handleAddRecord,
+                    accessibilityLabel: "Adicionar registro",
                 }}
             />
 
@@ -80,6 +75,8 @@ export default function MonthlyRecords() {
                         label={`${monthLabel} ${yearLabel}`}
                         onPrev={() => changeMonth(-1)}
                         onNext={() => changeMonth(1)}
+                        prevLabel="Mês anterior"
+                        nextLabel="Próximo mês"
                     />
                 </View>
 
@@ -97,7 +94,7 @@ export default function MonthlyRecords() {
                 keyExtractor={(item) => item.date}
                 renderItem={({ item }) => (
                     <AccessButton
-                        day={formatDay(item.date)}
+                        day={formatDayOfMonth(item.date)}
                         onPress={() => navigation.navigate("DailyRecords", { date: item.date })}
                     >
                         {formatCents(item.totalIncome - item.totalOutcome)}

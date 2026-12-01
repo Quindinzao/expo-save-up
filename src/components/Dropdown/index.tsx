@@ -68,6 +68,9 @@ export default function Dropdown({
                 activeOpacity={0.7}
                 style={styles.trigger}
                 onPress={handleOpen}
+                accessibilityRole="button"
+                accessibilityLabel={`${label}: ${selectedOption ? selectedOption.label : placeholder}`}
+                accessibilityState={{ expanded: isOpen }}
             >
                 <Text style={selectedOption ? styles.triggerText : styles.placeholderText}>
                     {selectedOption ? selectedOption.label : placeholder}
@@ -113,6 +116,8 @@ export default function Dropdown({
                                         item.value === value && styles.optionSelected,
                                     ]}
                                     onPress={() => handleSelect(item)}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ selected: item.value === value }}
                                 >
                                     <Text style={styles.optionText}>{item.label}</Text>
                                 </TouchableOpacity>

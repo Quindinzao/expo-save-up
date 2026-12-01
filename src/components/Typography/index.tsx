@@ -8,11 +8,11 @@ interface TypographyProps extends TextProps {
     style?: StyleProp<TextStyle>;
 }
 
-export default function Typography({ children, variant, style }: TypographyProps) {
+export default function Typography({ children, variant, style, ...props }: TypographyProps) {
     const { theme } = useTheme();
     const styles = createStyles(theme);
 
     return (
-        <Text style={[styles[variant], style]}>{children}</Text>
+        <Text {...props} style={[styles[variant], style]}>{children}</Text>
     )
 }

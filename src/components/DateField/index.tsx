@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { View, TouchableOpacity, Modal, StyleSheet, Dimensions } from 'react-native';
+import { View, TouchableOpacity, Modal } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Typography from '../Typography';
 import Calendar from '../Calendar';
 import { useTheme } from '../../hooks/useTheme';
-import { Theme } from '../../styles/theme';
+import { formatDateShort } from '../../utils/date';
 import { createStyles } from './styles';
 
 interface DateFieldProps {
@@ -20,11 +20,6 @@ export default function DateField({ label, value, placeholder = "Selecione uma d
   const styles = createStyles(theme);
   const [showCalendar, setShowCalendar] = useState(false);
 
-  const formatDate = (dateStr: string) => {
-    const [y, m, d] = dateStr.split('-');
-    return `${d}/${m}/${y}`;
-  };
-
   return (
     <View style={styles.container}>
       <Typography variant="h5" style={styles.label}>{label}</Typography>
@@ -34,12 +29,14 @@ export default function DateField({ label, value, placeholder = "Selecione uma d
           style={styles.trigger}
           activeOpacity={0.7}
           onPress={() => setShowCalendar(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${value ? formatDateShort(value) : placeholder}`}
         >
           <Typography
             variant="body"
             style={value ? styles.text : styles.placeholder}
           >
-            {value ? formatDate(value) : placeholder}
+            {value ? formatDateShort(value) : placeholder}
           </Typography>
           <Feather name="calendar" size={theme.spacing.s20} color={theme.colors.placeholder} />
         </TouchableOpacity>
@@ -48,6 +45,8 @@ export default function DateField({ label, value, placeholder = "Selecione uma d
           <TouchableOpacity
             style={styles.clearButton}
             onPress={onClear}
+            accessibilityRole="button"
+            accessibilityLabel={`Limpar ${label.toLowerCase()}`}
           >
             <Feather name="x" size={theme.spacing.s20} color={theme.colors.error} />
           </TouchableOpacity>
@@ -67,7 +66,7 @@ export default function DateField({ label, value, placeholder = "Selecione uma d
         >
           <View style={styles.modalContent}>
             <Calendar
-              onDayPress={(day: any) => {
+              onDayPress={(day) => {
                 onChange(day.dateString);
                 setShowCalendar(false);
               }}

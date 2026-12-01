@@ -1,65 +1,37 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ScrollView, TouchableOpacity, View } from "react-native";
 import { createStyles } from "./styles";
 import { useTheme } from "../../hooks/useTheme";
 import Typography from "../../components/Typography";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { recordsRepository } from "../../database/repositories/recordsRepository";
-import { usersRepository } from "../../database/repositories/usersRepositories";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import BarChart from "../../components/BarChart";
-import { todayISO } from "../../utils/date";
+import { formatMonthName, todayISO } from "../../utils/date";
+import type { AppNavigation } from "../../routes/types";
 
 type MonthData = { month: string; income: number; outcome: number; label: string };
 
 export default function Home() {
     const { theme } = useTheme();
     const styles = createStyles(theme);
-    const navigation = useNavigation<NativeStackNavigationProp<any>>();
+    const navigation = useNavigation<AppNavigation>();
 
     const [yearlyData, setYearlyData] = useState<MonthData[]>([]);
-    const [maxTotal, setMaxTotal] = useState(0);
-    const [currentYear] = useState(new Date().getFullYear());
-    const [userData, setUserData] = useState<{ name: string; profession: string } | null>(null);
+    const [maxTotal, setMaxTotal] = useState(1);
+    const currentYear = new Date().getFullYear();
 
-    function loadDashboardData() {
-        const yearStr = currentYear.toString();
-        const results = recordsRepository.getYearlyTotalsGroupedByMonth(yearStr);
+    useFocusEffect(
+        useCallback(() => {
+            const data = recordsRepository
+                .getYearlyTotalsGroupedByMonth(currentYear.toString())
+                .map((month, index) => ({ ...month, label: formatMonthName(index, "short") }));
 
-        const data: MonthData[] = Array.from({ length: 12 }, (_, i) => {
-            const monthIndex = i + 1;
-            const monthStr = `${yearStr}-${monthIndex.toString().padStart(2, '0')}`;
-            const found = results.find(r => r.month === monthStr);
-            const date = new Date(currentYear, i);
-            return {
-                month: monthStr,
-                income: found ? found.income : 0,
-                outcome: found ? found.outcome : 0,
-                label: date.toLocaleString("pt-BR", { month: "short" }).replace('.', '')
-            };
-        });
-
-        const max = Math.max(...data.map(d => d.outcome), 1); // avoid division by zero
-        setYearlyData(data);
-        setMaxTotal(max);
-    }
-
-    function loadUserData() {
-        const user = usersRepository.getById("1") as any;
-        setUserData(user);
-    }
-
-    useEffect(() => {
-        const unsubscribe = navigation.addListener("focus", () => {
-            loadDashboardData();
-            loadUserData();
-        });
-        loadDashboardData();
-        loadUserData();
-        return unsubscribe;
-    }, [navigation]);
+            setYearlyData(data);
+            setMaxTotal(Math.max(...data.map((d) => d.outcome), 1));
+        }, [currentYear])
+    );
 
     return (
         <SafeAreaView style={styles.container}>
@@ -68,10 +40,14 @@ export default function Home() {
                     <View style={{ flex: 1 }}>
                         <Typography variant="body" style={styles.greeting}>Olá, bem-vindo ao</Typography>
                         <Typography variant="h1" style={styles.title}>
-                            SaveUp
+                            Save Up
                         </Typography>
                     </View>
-                    <TouchableOpacity onPress={() => navigation.navigate("Profile")}>
+                    <TouchableOpacity
+                        onPress={() => navigation.navigate("Profile")}
+                        accessibilityRole="button"
+                        accessibilityLabel="Meu perfil"
+                    >
                         <MaterialCommunityIcons name="account-circle-outline" size={36} color={theme.colors.text} />
                     </TouchableOpacity>
                 </View>
@@ -85,8 +61,8 @@ export default function Home() {
 
                 <View style={styles.menuSection}>
                     <TouchableOpacity onPress={() => navigation.navigate("FinancialInsights")} style={styles.aiCard}>
-                        <MaterialCommunityIcons name="robot" size={32} color={theme.colors.primary} style={styles.menuIcon} />
-                        <Typography variant="h4" style={styles.aiLabel}>IA Insights</Typography>
+                        <MaterialCommunityIcons name="lightbulb-on-outline" size={32} color={theme.colors.primary} style={styles.menuIcon} />
+                        <Typography variant="h4" style={styles.aiLabel}>Insights</Typography>
                     </TouchableOpacity>
                     <View style={styles.menuGrid}>
                         <TouchableOpacity

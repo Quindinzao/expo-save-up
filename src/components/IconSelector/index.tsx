@@ -1,17 +1,18 @@
 import React from "react";
-import { View, TouchableOpacity, ScrollView } from "react-native";
+import { View, TouchableOpacity } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Typography from "../Typography";
 import { useTheme } from "../../hooks/useTheme";
 import { createStyles } from "./styles";
+import type { IconName } from "../../types/icon";
 
 interface IconSelectorProps {
     label: string;
-    value: keyof typeof MaterialCommunityIcons.glyphMap | string;
+    value: string;
     onSelect: (name: string) => void;
 }
 
-const COMMON_ICONS: (keyof typeof MaterialCommunityIcons.glyphMap)[] = [
+const COMMON_ICONS: IconName[] = [
     "cart", "food", "home", "car", "gift", "heart", "star", "school",
     "airplane", "hammer", "camera", "cog", "bank", "cash", "credit-card",
     "account", "chart-pie", "lightbulb", "medical-bag", "phone",
@@ -36,6 +37,9 @@ export default function IconSelector({ label, value, onSelect }: IconSelectorPro
                         ]}
                         onPress={() => onSelect(iconName)}
                         activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Ícone ${iconName}`}
+                        accessibilityState={{ selected: value === iconName }}
                     >
                         <MaterialCommunityIcons
                             name={iconName}

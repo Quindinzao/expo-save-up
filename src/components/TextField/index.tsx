@@ -2,7 +2,7 @@ import { TextInput, View, TextInputProps, StyleProp, ViewStyle } from "react-nat
 import Typography from "../Typography";
 import { useTheme } from "../../hooks/useTheme";
 import { createStyles } from "./styles";
-import { formatCurrency } from "../../utils/masks";
+import { maskCurrencyInput } from "../../utils/currency";
 
 interface TextFieldProps extends TextInputProps {
     label: string;
@@ -16,14 +16,14 @@ export default function TextField({ label, style, mask, value, onChangeText, key
 
     const handleChangeText = (text: string) => {
         if (mask === "currency") {
-            const formatted = formatCurrency(text);
+            const formatted = maskCurrencyInput(text);
             onChangeText?.(formatted);
         } else {
             onChangeText?.(text);
         }
     };
 
-    const displayValue = mask === "currency" && value ? formatCurrency(value) : value;
+    const displayValue = mask === "currency" && value ? maskCurrencyInput(value) : value;
     const finalKeyboardType = mask === "currency" ? "number-pad" : keyboardType;
 
     return (
@@ -35,6 +35,7 @@ export default function TextField({ label, style, mask, value, onChangeText, key
                 value={displayValue}
                 onChangeText={handleChangeText}
                 keyboardType={finalKeyboardType}
+                accessibilityLabel={label}
                 {...props}
             />
         </View>

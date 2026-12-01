@@ -20,6 +20,7 @@ export default function Button({ children, variant, onPress, style }: ButtonProp
             style={[styles.button, styles[variant], style]}
             activeOpacity={0.7}
             onPress={onPress}
+            accessibilityRole="button"
         >
             <Typography variant="h4" style={variant !== 'primary' ? styles.textOutline : styles.text}>{children}</Typography>
         </TouchableOpacity>

@@ -12,17 +12,17 @@ import Profile from "../screens/Profile";
 import FinancialInsights from "../screens/FinancialInsights";
 import Categories from "../screens/Categories";
 import { usersRepository } from "../database/repositories/usersRepositories";
+import type { RootStackParamList } from "./types";
 
-
-const Stack = createNativeStackNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function Routes() {
-    const user = usersRepository.getById("1") as any;
+    const user = usersRepository.getCurrent();
     const needsOnboarding = !user?.name || !user?.profession;
 
     return (
         <NavigationContainer>
-            <Stack.Navigator 
+            <Stack.Navigator
                 screenOptions={{ headerShown: false }}
                 initialRouteName={needsOnboarding ? "OnboardingName" : "Home"}
             >

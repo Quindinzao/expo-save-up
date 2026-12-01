@@ -45,7 +45,7 @@ export const createStyles = (theme: Theme) => StyleSheet.create({
     },
     overlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: theme.colors.overlay,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -55,7 +55,7 @@ export const createStyles = (theme: Theme) => StyleSheet.create({
         padding: theme.spacing.s16,
         width: width - theme.spacing.s48,
         elevation: 5,
-        shadowColor: '#000',
+        shadowColor: theme.colors.shadow,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.25,
         shadowRadius: 3.84,

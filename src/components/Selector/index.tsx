@@ -9,16 +9,25 @@ interface SelectorProps {
     label: string;
     onPrev: () => void;
     onNext: () => void;
+    prevLabel?: string;
+    nextLabel?: string;
     style?: StyleProp<ViewStyle>;
 }
 
-export default function Selector({ label, onPrev, onNext, style }: SelectorProps) {
+export default function Selector({
+    label,
+    onPrev,
+    onNext,
+    prevLabel = "Anterior",
+    nextLabel = "Próximo",
+    style,
+}: SelectorProps) {
     const { theme } = useTheme();
     const styles = createStyles(theme);
 
     return (
         <View style={[styles.container, style]}>
-            <TouchableOpacity onPress={onPrev}>
+            <TouchableOpacity onPress={onPrev} accessibilityRole="button" accessibilityLabel={prevLabel}>
                 <MaterialCommunityIcons name="chevron-left" size={24} color={theme.colors.primary} />
             </TouchableOpacity>
             <Typography
@@ -27,7 +36,7 @@ export default function Selector({ label, onPrev, onNext, style }: SelectorProps
             >
                 {label}
             </Typography>
-            <TouchableOpacity onPress={onNext}>
+            <TouchableOpacity onPress={onNext} accessibilityRole="button" accessibilityLabel={nextLabel}>
                 <MaterialCommunityIcons name="chevron-right" size={24} color={theme.colors.primary} />
             </TouchableOpacity>
         </View>

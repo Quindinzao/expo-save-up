@@ -2,8 +2,6 @@ import { useCallback, useState } from "react";
 import { SectionList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { createStyles } from "./styles";
 import { useTheme } from "../../hooks/useTheme";
 import Header from "../../components/Header";
@@ -13,6 +11,8 @@ import {
     categoriesRepository,
     CategoryWithUsage,
 } from "../../database/repositories/categoryRepository";
+import type { AppNavigation } from "../../routes/types";
+import type { IconName } from "../../types/icon";
 
 type Section = { title: string; data: CategoryWithUsage[] };
 
@@ -24,7 +24,7 @@ function describeUsage(count: number): string {
 export default function Categories() {
     const { theme } = useTheme();
     const styles = createStyles(theme);
-    const navigation = useNavigation<NativeStackNavigationProp<any>>();
+    const navigation = useNavigation<AppNavigation>();
 
     const [sections, setSections] = useState<Section[]>([]);
 
@@ -48,6 +48,7 @@ export default function Categories() {
                 rightAction={{
                     icon: "plus",
                     onPress: () => navigation.navigate("AddCategory"),
+                    accessibilityLabel: "Adicionar categoria",
                 }}
             />
 
@@ -64,7 +65,7 @@ export default function Categories() {
                     <AccessButton
                         title={item.name}
                         description={describeUsage(item.records_count)}
-                        icon={item.icon as keyof typeof MaterialCommunityIcons.glyphMap}
+                        icon={item.icon as IconName}
                         iconColor={item.color}
                         onPress={() => navigation.navigate("AddCategory", { category: item })}
                     />

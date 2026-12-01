@@ -96,7 +96,7 @@ export const createStyles = (theme: Theme) => StyleSheet.create({
         gap: theme.spacing.s12,
     },
     menuItem: {
-        width: '48%', // Approx half
+        width: '48%',
         backgroundColor: theme.colors.item,
         borderRadius: theme.radius.md,
         padding: theme.spacing.s16,

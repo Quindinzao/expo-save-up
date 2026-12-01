@@ -1,12 +1,11 @@
 import React, { useState } from "react";
 import { Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { createStyles } from "./styles";
 import { useTheme } from "../../hooks/useTheme";
 import {
     categoriesRepository,
-    Category,
     CategoryType,
     DEFAULT_CATEGORY_IDS,
     isDefaultCategory,
@@ -17,8 +16,8 @@ import ColorSelector from "../../components/ColorSelector";
 import FormFooter from "../../components/FormFooter";
 import FormBody from "../../components/FormBody";
 import Header from "../../components/Header";
-
 import Dropdown, { DropdownOption } from "../../components/Dropdown";
+import type { AppNavigation, AppRoute } from "../../routes/types";
 
 const typeOptions: DropdownOption[] = [
     { label: "Saída (Despesa)", value: "outgoing" },
@@ -28,8 +27,8 @@ const typeOptions: DropdownOption[] = [
 export default function AddCategory() {
     const { theme } = useTheme();
     const styles = createStyles(theme);
-    const navigation = useNavigation();
-    const route = useRoute<RouteProp<{ params: { category?: Category } }>>();
+    const navigation = useNavigation<AppNavigation>();
+    const route = useRoute<AppRoute<"AddCategory">>();
     const editingCategory = route.params?.category;
     const isDefault = editingCategory ? isDefaultCategory(editingCategory.id) : false;
 
@@ -115,6 +114,7 @@ export default function AddCategory() {
                 rightAction={editingCategory && !isDefault ? {
                     icon: "trash-can-outline",
                     onPress: handleDelete,
+                    accessibilityLabel: "Excluir categoria",
                 } : undefined}
             />
 

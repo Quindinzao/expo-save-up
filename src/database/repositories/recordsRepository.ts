@@ -1,5 +1,5 @@
 import { db } from "../db";
-import { createBaseRepository } from "./baseRepository";
+import { DEFAULT_USER_ID } from "./usersRepositories";
 import {
     getNthOccurrence,
     getOccurrenceDaysInMonth,
@@ -9,10 +9,6 @@ import {
 } from "../recurrence";
 import { addDays, daysBetween, lastDayOfMonth, pad2 } from "../../utils/date";
 import { newId } from "../../utils/id";
-
-const base = createBaseRepository("records", db);
-
-const DEFAULT_USER_ID = "1";
 
 export interface TransactionRecord {
     id: string;
@@ -39,6 +35,11 @@ export type RecordInput = Pick<
     TransactionRecord,
     "category_id" | "date" | "name" | "description" | "amount" | "type" | "repeat" | "repeat_until"
 >;
+
+export interface RecordWithOccurrences extends RecordWithCategory {
+    total_amount: number;
+    occurrences: number;
+}
 
 export type RecurrenceScope = "single" | "following" | "all";
 
@@ -218,10 +219,21 @@ function updateAllOccurrences(original: TransactionRecord, input: RecordInput, o
     remapExceptions(original, newStart, input.repeat ?? null);
 }
 
-export const recordsRepository = {
-    ...base,
+export interface RecordException {
+    record_id: string;
+    date: string;
+}
 
+export const recordsRepository = {
     insert: insertRecord,
+
+    getAllWithCategories: (): RecordWithCategory[] => {
+        return db.getAllSync<RecordWithCategory>(`${SELECT_WITH_CATEGORY} ORDER BY r.date, r.created_at`);
+    },
+
+    getAllExceptions: (): RecordException[] => {
+        return db.getAllSync<RecordException>(`SELECT record_id, date FROM record_exceptions ORDER BY date`);
+    },
 
     getByDate: (date: string): RecordWithCategory[] => {
         const records = loadRecordsBetween(date, date);
@@ -230,15 +242,6 @@ export const recordsRepository = {
         return records
             .filter((record) => occursOn(record, date, exceptions.get(record.id)))
             .sort((a, b) => b.created_at.localeCompare(a.created_at));
-    },
-
-    getByUser: (userId: string) => {
-        return db.getAllSync(
-            `SELECT * FROM records
-             WHERE user_id = ?
-             ORDER BY date DESC`,
-            [userId]
-        );
     },
 
     getMonthSummary: (month: string): MonthSummary => {
@@ -261,14 +264,7 @@ export const recordsRepository = {
         });
     },
 
-    getFirstRecordDate: (): string | null => {
-        const result = db.getFirstSync<{ date: string }>(
-            `SELECT MIN(date) as date FROM records`
-        );
-        return result?.date ?? null;
-    },
-
-    getRecordsByMonthWithCategories: (month: string) => {
+    getRecordsByMonthWithCategories: (month: string): RecordWithOccurrences[] => {
         const { start, end } = monthRange(month);
         const records = loadRecordsBetween(start, end);
         const exceptions = loadExceptionsBetween(start, end);

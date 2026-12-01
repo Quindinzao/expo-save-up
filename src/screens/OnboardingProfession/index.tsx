@@ -1,26 +1,20 @@
 import React, { useState } from "react";
 import { View, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { createStyles } from "./styles";
 import { useTheme } from "../../hooks/useTheme";
 import Typography from "../../components/Typography";
 import TextField from "../../components/TextField";
-import Button from "../../components/Button";
-import { usersRepository } from "../../database/repositories/usersRepositories";
+import { DEFAULT_USER_ID, usersRepository } from "../../database/repositories/usersRepositories";
 import FormFooter from "../../components/FormFooter";
-
-type RouteParams = {
-    params: {
-        name: string;
-    };
-};
+import type { AppNavigation, AppRoute } from "../../routes/types";
 
 export default function OnboardingProfession() {
     const { theme } = useTheme();
     const styles = createStyles(theme);
-    const navigation = useNavigation<any>();
-    const route = useRoute<RouteProp<RouteParams, 'params'>>();
+    const navigation = useNavigation<AppNavigation>();
+    const route = useRoute<AppRoute<"OnboardingProfession">>();
     const { name } = route.params;
 
     const [profession, setProfession] = useState("");
@@ -33,12 +27,11 @@ export default function OnboardingProfession() {
 
         try {
             usersRepository.update({
-                id: "1",
+                id: DEFAULT_USER_ID,
                 name: name,
                 profession: profession.trim()
             });
 
-            // Navega para a Home resetando a pilha para que o usuário não volte para o onboarding
             navigation.reset({
                 index: 0,
                 routes: [{ name: 'Home' }],

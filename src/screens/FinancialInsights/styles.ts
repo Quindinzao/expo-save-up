@@ -62,7 +62,11 @@ export const createStyles = (theme: Theme) => StyleSheet.create({
         flex: 1,
     },
     categoryAmount: {
-        fontWeight: 'bold',
+        fontFamily: 'Montserrat-Bold',
+    },
+    emptyText: {
+        textAlign: 'center',
+        color: theme.colors.placeholder,
     },
     suggestionCard: {
         backgroundColor: theme.colors.item,
