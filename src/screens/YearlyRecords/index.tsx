@@ -12,20 +12,12 @@ import Header from "../../components/Header";
 import Selector from "../../components/Selector";
 import SummaryCard from "../../components/SummaryCard";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { formatCents } from "../../utils/currency";
 
 type MonthEntry = { month: number; income: number; outcome: number };
 
-function formatCurrency(value: number): string {
-    return value.toLocaleString("pt-BR", {
-        style: "currency",
-        currency: "BRL",
-    });
-}
-
 function getMonthName(monthIndex: number): string {
-    const date = new Date(2000, monthIndex, 1);
-
-    const month = date.toLocaleString("pt-BR", { month: "long" });
+    const month = new Date(2000, monthIndex, 1).toLocaleString("pt-BR", { month: "long" });
 
     return month.charAt(0).toUpperCase() + month.slice(1);
 }
@@ -102,7 +94,7 @@ export default function YearlyRecords() {
 
                 <SummaryCard
                     label="Saldo no ano"
-                    value={formatCurrency(yearBalance)}
+                    value={formatCents(yearBalance)}
                     style={styles.totalCard}
                 />
             </View>
@@ -118,7 +110,7 @@ export default function YearlyRecords() {
                         icon={ZODIAC_ICONS[item.month]}
                         onPress={(item.income > 0 || item.outcome > 0) ? () => navigation.navigate("MonthlyRecords", { month: item.month, year: selectedYear }) : undefined}
                     >
-                        {formatCurrency(item.income - item.outcome)}
+                        {formatCents(item.income - item.outcome)}
                     </AccessButton>
                 )}
             />

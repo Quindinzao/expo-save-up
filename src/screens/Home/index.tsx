@@ -10,6 +10,7 @@ import { recordsRepository } from "../../database/repositories/recordsRepository
 import { usersRepository } from "../../database/repositories/usersRepositories";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import BarChart from "../../components/BarChart";
+import { todayISO } from "../../utils/date";
 
 type MonthData = { month: string; income: number; outcome: number; label: string };
 
@@ -106,11 +107,7 @@ export default function Home() {
 
                         <TouchableOpacity
                             style={styles.menuItem}
-                            onPress={() => {
-                                const d = new Date();
-                                const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                                navigation.navigate("AddRecord", { date: todayStr });
-                            }}
+                            onPress={() => navigation.navigate("AddRecord", { date: todayISO() })}
                         >
                             <MaterialCommunityIcons name="cash-plus" size={32} color={theme.colors.primary} style={styles.menuIcon} />
                             <Typography variant="h4" style={styles.menuLabel}>Novo Registro</Typography>
@@ -118,10 +115,10 @@ export default function Home() {
 
                         <TouchableOpacity
                             style={styles.menuItem}
-                            onPress={() => navigation.navigate("AddCategory")}
+                            onPress={() => navigation.navigate("Categories")}
                         >
-                            <MaterialCommunityIcons name="tag-plus" size={32} color={theme.colors.primary} style={styles.menuIcon} />
-                            <Typography variant="h4" style={styles.menuLabel}>Nova Categoria</Typography>
+                            <MaterialCommunityIcons name="tag-multiple" size={32} color={theme.colors.primary} style={styles.menuIcon} />
+                            <Typography variant="h4" style={styles.menuLabel}>Categorias</Typography>
                         </TouchableOpacity>
                     </View>
                 </View>

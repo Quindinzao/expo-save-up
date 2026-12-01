@@ -8,30 +8,17 @@ import { createStyles } from "./styles";
 import { useTheme } from "../../hooks/useTheme";
 import Typography from "../../components/Typography";
 import Button from "../../components/Button";
-import { recordsRepository, TransactionRecord } from "../../database/repositories/recordsRepository";
+import { recordsRepository, RecordWithCategory } from "../../database/repositories/recordsRepository";
+import { formatCents } from "../../utils/currency";
+import { parseISODate } from "../../utils/date";
 import Header from "../../components/Header";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import FormFooter from "../../components/FormFooter";
 
 type DailyRecordsRouteProp = RouteProp<{ DailyRecords: { date: string } }, 'DailyRecords'>;
 
-interface RecordWithCategory extends TransactionRecord {
-    category_name: string;
-    category_icon: string;
-    category_color: string;
-}
-
-function formatCurrency(value: number): string {
-    return value.toLocaleString("pt-BR", {
-        style: "currency",
-        currency: "BRL",
-    });
-}
-
 function formatDate(dateStr: string): string {
-    const [year, month, day] = dateStr.split("-");
-    const date = new Date(Number(year), Number(month) - 1, Number(day));
-    return date.toLocaleDateString("pt-BR", {
+    return parseISODate(dateStr).toLocaleDateString("pt-BR", {
         day: "2-digit",
         month: "long",
         year: "numeric"
@@ -48,7 +35,7 @@ export default function DailyRecords() {
     const [records, setRecords] = useState<RecordWithCategory[]>([]);
 
     const loadRecords = useCallback(() => {
-        const result = recordsRepository.getByDate(date) as RecordWithCategory[];
+        const result = recordsRepository.getByDate(date);
         setRecords(result);
     }, [date]);
 
@@ -80,7 +67,7 @@ export default function DailyRecords() {
                 renderItem={({ item }) => (
                     <TouchableOpacity
                         style={styles.expenseItem}
-                        onPress={() => navigation.navigate("AddRecord", { record: item })}
+                        onPress={() => navigation.navigate("AddRecord", { record: item, occurrenceDate: date })}
                         activeOpacity={0.7}
                     >
                         <View style={[styles.iconContainer, { backgroundColor: item.category_color + '20' }]}>
@@ -101,7 +88,7 @@ export default function DailyRecords() {
                                 { color: item.type === "incoming" ? "#4CAF50" : theme.colors.text }
                             ]}
                         >
-                            {item.type === "incoming" ? "+" : "-"} {formatCurrency(item.amount)}
+                            {item.type === "incoming" ? "+" : "-"} {formatCents(item.amount)}
                         </Typography>
                     </TouchableOpacity>
                 )}

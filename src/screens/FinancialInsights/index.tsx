@@ -8,6 +8,8 @@ import { useTheme } from "../../hooks/useTheme";
 import Typography from "../../components/Typography";
 import Header from "../../components/Header";
 import { recordsRepository } from "../../database/repositories/recordsRepository";
+import { formatCents } from "../../utils/currency";
+import { toMonthKey } from "../../utils/date";
 
 interface CategoryTotal {
     name: string;
@@ -25,17 +27,8 @@ export default function FinancialInsights() {
     const [totalOutcome, setTotalOutcome] = useState(0);
     const [suggestions, setSuggestions] = useState<string[]>([]);
 
-    function formatCurrency(value: number): string {
-        return value.toLocaleString("pt-BR", {
-            style: "currency",
-            currency: "BRL",
-        });
-    }
-
     function generateInsights() {
-        const now = new Date();
-        const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const records = recordsRepository.getRecordsByMonthWithCategories(monthStr);
+        const records = recordsRepository.getRecordsByMonthWithCategories(toMonthKey(new Date()));
 
         const categoryMap: { [key: string]: CategoryTotal } = {};
         let total = 0;
@@ -63,14 +56,14 @@ export default function FinancialInsights() {
         if (sortedCategories.length > 0) {
             const top = sortedCategories[0];
             const percent = ((top.amount / total) * 100).toFixed(1);
-            newSuggestions.push(`Seus maiores gastos são com "${top.name}", representando ${percent}% do seu orçamento mensal. Tente reduzir 10% nessa categoria para economizar ${formatCurrency(top.amount * 0.1)} por mês.`);
+            newSuggestions.push(`Seus maiores gastos são com "${top.name}", representando ${percent}% do seu orçamento mensal. Tente reduzir 10% nessa categoria para economizar ${formatCents(Math.round(top.amount * 0.1))} por mês.`);
         }
 
-        if (total > 2000) {
+        if (total > 200_000) {
             newSuggestions.push("Seu gasto total este mês está acima da média. Considere revisar seus registros fixos para encontrar oportunidades de corte.");
         }
 
-        if (sortedCategories.find(c => c.name.toLowerCase() === 'alimentação' && c.amount > 500)) {
+        if (sortedCategories.find(c => c.name.toLowerCase() === 'alimentação' && c.amount > 50_000)) {
             newSuggestions.push("Notei que seus gastos com alimentação estão altos. Preparar marmitas em casa pode gerar uma economia de até 30% nesta categoria.");
         }
 
@@ -113,7 +106,7 @@ export default function FinancialInsights() {
                                 <Typography variant="h4">{cat.name}</Typography>
                                 <Typography variant="caption">{((cat.amount / totalOutcome) * 100).toFixed(0)}% do total</Typography>
                             </View>
-                            <Typography variant="h4" style={styles.categoryAmount}>{formatCurrency(cat.amount)}</Typography>
+                            <Typography variant="h4" style={styles.categoryAmount}>{formatCents(cat.amount)}</Typography>
                         </View>
                     ))}
                     {topCategories.length === 0 && (

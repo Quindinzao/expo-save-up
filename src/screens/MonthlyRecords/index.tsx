@@ -7,25 +7,16 @@ import Typography from "../../components/Typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { recordsRepository } from "../../database/repositories/recordsRepository";
+import { DayTotals, recordsRepository } from "../../database/repositories/recordsRepository";
+import { formatCents } from "../../utils/currency";
+import { parseISODate, todayISO, toMonthKey } from "../../utils/date";
 import Header from "../../components/Header";
 import Selector from "../../components/Selector";
 import SummaryCard from "../../components/SummaryCard";
 
-type DayEntry = { date: string; totalIncome: number; totalOutcome: number };
-
 function formatDay(dateStr: string): string {
-    const [year, month, day] = dateStr.split("-");
-    const date = new Date(Number(year), Number(month) - 1, Number(day));
-    return date.toLocaleDateString("pt-BR", {
+    return parseISODate(dateStr).toLocaleDateString("pt-BR", {
         day: "2-digit",
-    });
-}
-
-function formatCurrency(value: number): string {
-    return value.toLocaleString("pt-BR", {
-        style: "currency",
-        currency: "BRL",
     });
 }
 
@@ -40,16 +31,14 @@ export default function MonthlyRecords() {
         : new Date();
 
     const [selectedDate, setSelectedDate] = useState(initialDate);
-    const [days, setDays] = useState<DayEntry[]>([]);
+    const [days, setDays] = useState<DayTotals[]>([]);
     const [monthTotals, setMonthTotals] = useState({ income: 0, outcome: 0 });
 
     const loadData = useCallback(() => {
-        const monthStr = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}`;
-        const daysResult = recordsRepository.getDaysByMonth(monthStr);
-        const totals = recordsRepository.getTotalsByMonth(monthStr);
+        const summary = recordsRepository.getMonthSummary(toMonthKey(selectedDate));
 
-        setDays(daysResult);
-        setMonthTotals(totals);
+        setDays(summary.days);
+        setMonthTotals({ income: summary.income, outcome: summary.outcome });
     }, [selectedDate]);
 
     useFocusEffect(
@@ -68,19 +57,9 @@ export default function MonthlyRecords() {
     const balance = monthTotals.income - monthTotals.outcome;
 
     const handleAddRecord = () => {
-        const today = new Date();
-        let targetDate: string;
-        
-        if (selectedDate.getFullYear() === today.getFullYear() && selectedDate.getMonth() === today.getMonth()) {
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, "0");
-            const dd = String(today.getDate()).padStart(2, "0");
-            targetDate = `${yyyy}-${mm}-${dd}`;
-        } else {
-            const yyyy = selectedDate.getFullYear();
-            const mm = String(selectedDate.getMonth() + 1).padStart(2, "0");
-            targetDate = `${yyyy}-${mm}-01`;
-        }
+        const selectedMonth = toMonthKey(selectedDate);
+        const today = todayISO();
+        const targetDate = today.startsWith(selectedMonth) ? today : `${selectedMonth}-01`;
         navigation.navigate("AddRecord", { date: targetDate });
     };
 
@@ -106,12 +85,12 @@ export default function MonthlyRecords() {
 
                 <SummaryCard
                     label="Saldo no mês"
-                    value={formatCurrency(balance)}
+                    value={formatCents(balance)}
                     style={styles.totalCard}
                 />
             </View>
 
-            <FlatList<DayEntry>
+            <FlatList<DayTotals>
                 style={styles.list}
                 contentContainerStyle={days.length === 0 ? { flex: 1 } : styles.listContent}
                 data={days}
@@ -121,7 +100,7 @@ export default function MonthlyRecords() {
                         day={formatDay(item.date)}
                         onPress={() => navigation.navigate("DailyRecords", { date: item.date })}
                     >
-                        {formatCurrency(item.totalIncome - item.totalOutcome)}
+                        {formatCents(item.totalIncome - item.totalOutcome)}
                     </AccessButton>
                 )}
                 ListEmptyComponent={

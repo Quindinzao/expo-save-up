@@ -1,58 +1,18 @@
 import { db } from "../db";
 import { createBaseRepository } from "./baseRepository";
+import {
+    getNthOccurrence,
+    getOccurrenceDaysInMonth,
+    getOccurrenceIndex,
+    occursOn,
+    RepeatType,
+} from "../recurrence";
+import { addDays, daysBetween, lastDayOfMonth, pad2 } from "../../utils/date";
+import { newId } from "../../utils/id";
 
 const base = createBaseRepository("records", db);
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
-
-const OCCURS_ON_DATE_SQL = `(
-          r.date = ?1
-          OR (r.repeat = 'daily' AND r.date <= ?1 AND (r.repeat_until IS NULL OR r.repeat_until >= ?1))
-          OR (r.repeat IN ('monthly', 'yearly') AND r.date <= ?1 AND (r.repeat_until IS NULL OR r.repeat_until >= ?1)
-              AND (r.repeat = 'monthly' OR strftime('%m', r.date) = strftime('%m', ?1))
-              AND CAST(strftime('%d', ?1) AS INTEGER) = MIN(
-                  CAST(strftime('%d', r.date) AS INTEGER),
-                  CAST(strftime('%d', ?1, 'start of month', '+1 month', '-1 day') AS INTEGER)))
-        )`;
-
-/**
- * Retorna os dias (1..31) do mês `month` ("YYYY-MM") em que o registro ocorre.
- * Repetições mensais/anuais em dias inexistentes no mês caem no último dia do mês.
- */
-export function getOccurrenceDaysInMonth(
-    r: Pick<TransactionRecord, "date" | "repeat" | "repeat_until">,
-    month: string
-): number[] {
-    const [year, targetMonth] = month.split("-").map(Number);
-    const lastDay = new Date(year, targetMonth, 0).getDate();
-    const [, rMonth, rDay] = r.date.split("-").map(Number);
-
-    const isActiveOn = (day: number) => {
-        const dateStr = `${month}-${pad2(day)}`;
-        return r.date <= dateStr && (!r.repeat_until || r.repeat_until >= dateStr);
-    };
-
-    switch (r.repeat) {
-        case "daily": {
-            const days: number[] = [];
-            for (let d = 1; d <= lastDay; d++) {
-                if (isActiveOn(d)) days.push(d);
-            }
-            return days;
-        }
-        case "monthly": {
-            const day = Math.min(rDay, lastDay);
-            return isActiveOn(day) ? [day] : [];
-        }
-        case "yearly": {
-            if (rMonth !== targetMonth) return [];
-            const day = Math.min(rDay, lastDay);
-            return isActiveOn(day) ? [day] : [];
-        }
-        default:
-            return r.date.startsWith(`${month}-`) ? [rDay] : [];
-    }
-}
+const DEFAULT_USER_ID = "1";
 
 export interface TransactionRecord {
     id: string;
@@ -63,167 +23,242 @@ export interface TransactionRecord {
     description: string;
     amount: number;
     type: "incoming" | "outgoing";
-    repeat?: "monthly" | "yearly" | "daily" | null;
+    repeat?: RepeatType | null;
     repeat_until?: string | null;
     created_at: string;
-    edited_at: string;
+    edited_at?: string | null;
+}
+
+export interface RecordWithCategory extends TransactionRecord {
+    category_name: string;
+    category_icon: string;
+    category_color: string;
+}
+
+export type RecordInput = Pick<
+    TransactionRecord,
+    "category_id" | "date" | "name" | "description" | "amount" | "type" | "repeat" | "repeat_until"
+>;
+
+export type RecurrenceScope = "single" | "following" | "all";
+
+export interface DayTotals {
+    date: string;
+    totalIncome: number;
+    totalOutcome: number;
+}
+
+export interface MonthSummary {
+    income: number;
+    outcome: number;
+    days: DayTotals[];
+}
+
+type ExceptionMap = Map<string, Set<string>>;
+
+const SELECT_WITH_CATEGORY = `
+    SELECT r.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color
+    FROM records r
+    LEFT JOIN categories c ON r.category_id = c.id`;
+
+function loadRecordsBetween(start: string, end: string): RecordWithCategory[] {
+    return db.getAllSync<RecordWithCategory>(
+        `${SELECT_WITH_CATEGORY}
+         WHERE r.date <= ?
+           AND (r.date >= ? OR (r.repeat IS NOT NULL AND (r.repeat_until IS NULL OR r.repeat_until >= ?)))`,
+        [end, start, start]
+    );
+}
+
+function loadExceptionsBetween(start: string, end: string): ExceptionMap {
+    const rows = db.getAllSync<{ record_id: string; date: string }>(
+        `SELECT record_id, date FROM record_exceptions WHERE date BETWEEN ? AND ?`,
+        [start, end]
+    );
+
+    const map: ExceptionMap = new Map();
+    for (const row of rows) {
+        const dates = map.get(row.record_id) ?? new Set<string>();
+        dates.add(row.date);
+        map.set(row.record_id, dates);
+    }
+    return map;
+}
+
+function monthRange(month: string) {
+    return { start: `${month}-01`, end: `${month}-${pad2(lastDayOfMonth(month))}` };
+}
+
+function summarizeMonth(records: TransactionRecord[], exceptions: ExceptionMap, month: string): MonthSummary {
+    const dayTotals = new Map<number, { income: number; outcome: number }>();
+    let income = 0;
+    let outcome = 0;
+
+    for (const record of records) {
+        for (const day of getOccurrenceDaysInMonth(record, month, exceptions.get(record.id))) {
+            const totals = dayTotals.get(day) ?? { income: 0, outcome: 0 };
+            if (record.type === "incoming") {
+                totals.income += record.amount;
+                income += record.amount;
+            } else {
+                totals.outcome += record.amount;
+                outcome += record.amount;
+            }
+            dayTotals.set(day, totals);
+        }
+    }
+
+    const days = [...dayTotals.entries()]
+        .sort(([a], [b]) => b - a)
+        .map(([day, totals]) => ({
+            date: `${month}-${pad2(day)}`,
+            totalIncome: totals.income,
+            totalOutcome: totals.outcome,
+        }));
+
+    return { income, outcome, days };
+}
+
+function insertRecord(input: RecordInput): string {
+    const id = newId();
+    db.runSync(
+        `INSERT INTO records (
+            id, user_id, category_id, date, name, description, amount,
+            type, repeat, repeat_until, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            id,
+            DEFAULT_USER_ID,
+            input.category_id,
+            input.date,
+            input.name,
+            input.description,
+            input.amount,
+            input.type,
+            input.repeat || null,
+            input.repeat ? input.repeat_until || null : null,
+            new Date().toISOString(),
+        ]
+    );
+    return id;
+}
+
+function updateRecord(id: string, input: RecordInput) {
+    db.runSync(
+        `UPDATE records SET
+            category_id = ?,
+            date = ?,
+            name = ?,
+            description = ?,
+            amount = ?,
+            type = ?,
+            repeat = ?,
+            repeat_until = ?,
+            edited_at = ?
+         WHERE id = ?`,
+        [
+            input.category_id,
+            input.date,
+            input.name,
+            input.description,
+            input.amount,
+            input.type,
+            input.repeat || null,
+            input.repeat ? input.repeat_until || null : null,
+            new Date().toISOString(),
+            id,
+        ]
+    );
+}
+
+function endRecurrenceBefore(record: TransactionRecord, date: string) {
+    db.runSync(
+        `UPDATE records SET repeat_until = ?, edited_at = ? WHERE id = ?`,
+        [addDays(date, -1), new Date().toISOString(), record.id]
+    );
+    db.runSync(
+        `DELETE FROM record_exceptions WHERE record_id = ? AND date >= ?`,
+        [record.id, date]
+    );
+}
+
+function addException(recordId: string, date: string) {
+    db.runSync(
+        `INSERT OR IGNORE INTO record_exceptions (record_id, date) VALUES (?, ?)`,
+        [recordId, date]
+    );
+}
+
+function remapExceptions(original: TransactionRecord, newStart: string, newRepeat: RepeatType | null) {
+    const oldRepeat = original.repeat;
+    if (!oldRepeat) return;
+
+    if (oldRepeat !== newRepeat || !newRepeat) {
+        db.runSync(`DELETE FROM record_exceptions WHERE record_id = ?`, [original.id]);
+        return;
+    }
+
+    if (newStart === original.date) return;
+
+    const rows = db.getAllSync<{ date: string }>(
+        `SELECT date FROM record_exceptions WHERE record_id = ?`,
+        [original.id]
+    );
+    db.runSync(`DELETE FROM record_exceptions WHERE record_id = ?`, [original.id]);
+
+    for (const row of rows) {
+        const index = getOccurrenceIndex(original.date, oldRepeat, row.date);
+        addException(original.id, getNthOccurrence(newStart, newRepeat, index));
+    }
+}
+
+function updateAllOccurrences(original: TransactionRecord, input: RecordInput, occurrenceDate: string) {
+    const newStart = addDays(original.date, daysBetween(occurrenceDate, input.date));
+    updateRecord(original.id, { ...input, date: newStart });
+    remapExceptions(original, newStart, input.repeat ?? null);
 }
 
 export const recordsRepository = {
     ...base,
 
-    insert: (record: TransactionRecord) => {
-        db.runSync(
-            `INSERT INTO records (
-        id,
-        user_id,
-        category_id,
-        date,
-        name,
-        description,
-        amount,
-        type,
-        repeat,
-        repeat_until,
-        created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-                record.id,
-                record.user_id,
-                record.category_id,
-                record.date,
-                record.name,
-                record.description,
-                record.amount,
-                record.type,
-                record.repeat || null,
-                record.repeat_until || null,
-                new Date().toISOString(),
-            ]
-        );
-    },
+    insert: insertRecord,
 
-    update: (record: TransactionRecord) => {
-        db.runSync(
-            `UPDATE records SET
-        category_id = ?,
-        date = ?,
-        name = ?,
-        description = ?,
-        amount = ?,
-        type = ?,
-        repeat = ?,
-        repeat_until = ?,
-        edited_at = ?
-       WHERE id = ?`,
-            [
-                record.category_id,
-                record.date,
-                record.name,
-                record.description,
-                record.amount,
-                record.type,
-                record.repeat || null,
-                record.repeat_until || null,
-                new Date().toISOString(),
-                record.id,
-            ]
-        );
-    },
+    getByDate: (date: string): RecordWithCategory[] => {
+        const records = loadRecordsBetween(date, date);
+        const exceptions = loadExceptionsBetween(date, date);
 
-    getByDate: (date: string) => {
-        return db.getAllSync(
-            `SELECT r.*, c.name as category_name, c.icon as category_icon, c.color as category_color
-       FROM records r
-       LEFT JOIN categories c ON r.category_id = c.id
-       WHERE ${OCCURS_ON_DATE_SQL}
-       ORDER BY r.created_at DESC`,
-            [date]
-        );
+        return records
+            .filter((record) => occursOn(record, date, exceptions.get(record.id)))
+            .sort((a, b) => b.created_at.localeCompare(a.created_at));
     },
 
     getByUser: (userId: string) => {
         return db.getAllSync(
             `SELECT * FROM records
-       WHERE user_id = ?
-       ORDER BY date DESC`,
+             WHERE user_id = ?
+             ORDER BY date DESC`,
             [userId]
         );
     },
 
-    getTotalByDate: (date: string, type?: "incoming" | "outgoing") => {
-        let query = `SELECT SUM(r.amount) as total FROM records r WHERE ${OCCURS_ON_DATE_SQL}`;
-        const params: any[] = [date];
-
-        if (type) {
-            query += " AND r.type = ?2";
-            params.push(type);
-        }
-
-        const result = db.getFirstSync<{ total: number }>(query, params);
-        return result?.total ?? 0;
-    },
-
-    getTotalsByMonth: (month: string): { income: number; outcome: number } => {
-        // month format: "2026-04"
-        const records = db.getAllSync<TransactionRecord>(
-            `SELECT * FROM records WHERE date <= ? || '-31'`,
-            [month]
-        );
-
-        let income = 0;
-        let outcome = 0;
-
-        for (const r of records) {
-            const occurrences = getOccurrenceDaysInMonth(r, month).length;
-
-            if (r.type === "incoming") {
-                income += r.amount * occurrences;
-            } else {
-                outcome += r.amount * occurrences;
-            }
-        }
-
-        return { income, outcome };
-    },
-
-    getDaysByMonth: (month: string): { date: string; totalIncome: number; totalOutcome: number }[] => {
-        const records = db.getAllSync<TransactionRecord>(
-            `SELECT * FROM records WHERE date <= ? || '-31'`,
-            [month]
-        );
-
-        const dayTotals: { [key: string]: { income: number; outcome: number } } = {};
-
-        for (const r of records) {
-            for (const day of getOccurrenceDaysInMonth(r, month)) {
-                const dateStr = `${month}-${pad2(day)}`;
-                if (!dayTotals[dateStr]) dayTotals[dateStr] = { income: 0, outcome: 0 };
-                if (r.type === "incoming") {
-                    dayTotals[dateStr].income += r.amount;
-                } else {
-                    dayTotals[dateStr].outcome += r.amount;
-                }
-            }
-        }
-
-        return Object.entries(dayTotals)
-            .map(([date, totals]) => ({ date, totalIncome: totals.income, totalOutcome: totals.outcome }))
-            .sort((a, b) => b.date.localeCompare(a.date));
+    getMonthSummary: (month: string): MonthSummary => {
+        const { start, end } = monthRange(month);
+        const records = loadRecordsBetween(start, end);
+        const exceptions = loadExceptionsBetween(start, end);
+        return summarizeMonth(records, exceptions, month);
     },
 
     getYearlyTotalsGroupedByMonth: (year: string): { month: string; income: number; outcome: number }[] => {
-        const results: { month: string; income: number; outcome: number }[] = [];
-        for (let m = 1; m <= 12; m++) {
-            const monthStr = `${year}-${String(m).padStart(2, "0")}`;
-            const totals = recordsRepository.getTotalsByMonth(monthStr);
-            results.push({
-                month: monthStr,
-                income: totals.income,
-                outcome: totals.outcome,
-            });
-        }
-        return results;
+        const start = `${year}-01-01`;
+        const end = `${year}-12-31`;
+        const records = loadRecordsBetween(start, end);
+        const exceptions = loadExceptionsBetween(start, end);
+
+        return Array.from({ length: 12 }, (_, index) => {
+            const month = `${year}-${pad2(index + 1)}`;
+            const { income, outcome } = summarizeMonth(records, exceptions, month);
+            return { month, income, outcome };
+        });
     },
 
     getFirstRecordDate: (): string | null => {
@@ -234,28 +269,45 @@ export const recordsRepository = {
     },
 
     getRecordsByMonthWithCategories: (month: string) => {
-        const records = db.getAllSync<any>(
-            `SELECT r.*, c.name as category_name, c.icon as category_icon, c.color as category_color
-             FROM records r
-             LEFT JOIN categories c ON r.category_id = c.id
-             WHERE r.date <= ? || '-31'`,
-            [month]
-        );
+        const { start, end } = monthRange(month);
+        const records = loadRecordsBetween(start, end);
+        const exceptions = loadExceptionsBetween(start, end);
 
-        const monthRecords: any[] = [];
+        return records.flatMap((record) => {
+            const occurrences = getOccurrenceDaysInMonth(record, month, exceptions.get(record.id)).length;
+            if (occurrences === 0) return [];
+            return [{ ...record, total_amount: record.amount * occurrences, occurrences }];
+        });
+    },
 
-        for (const r of records) {
-            const occurrences = getOccurrenceDaysInMonth(r, month).length;
-
-            if (occurrences > 0) {
-                monthRecords.push({
-                    ...r,
-                    total_amount: r.amount * occurrences,
-                    occurrences
-                });
+    updateWithScope: (
+        original: TransactionRecord,
+        input: RecordInput,
+        occurrenceDate: string,
+        scope: RecurrenceScope
+    ) => {
+        db.withTransactionSync(() => {
+            if (!original.repeat || scope === "all" || (scope === "following" && occurrenceDate <= original.date)) {
+                updateAllOccurrences(original, input, occurrenceDate);
+            } else if (scope === "single") {
+                addException(original.id, occurrenceDate);
+                insertRecord({ ...input, repeat: null, repeat_until: null });
+            } else {
+                endRecurrenceBefore(original, occurrenceDate);
+                insertRecord(input);
             }
-        }
+        });
+    },
 
-        return monthRecords;
-    }
+    deleteWithScope: (record: TransactionRecord, occurrenceDate: string, scope: RecurrenceScope) => {
+        db.withTransactionSync(() => {
+            if (!record.repeat || scope === "all" || (scope === "following" && occurrenceDate <= record.date)) {
+                db.runSync(`DELETE FROM records WHERE id = ?`, [record.id]);
+            } else if (scope === "single") {
+                addException(record.id, occurrenceDate);
+            } else {
+                endRecurrenceBefore(record, occurrenceDate);
+            }
+        });
+    },
 };

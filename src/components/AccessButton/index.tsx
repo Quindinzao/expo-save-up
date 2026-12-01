@@ -31,7 +31,7 @@ export default function AccessButton({
     variant = "default",
 }: AccessButtonProps) {
     const { theme } = useTheme();
-    const styles = createStyles(theme, variant);
+    const styles = createStyles(theme, variant, iconColor);
 
     const displayTitle = title || children;
 
