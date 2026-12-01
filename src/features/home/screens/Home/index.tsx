@@ -5,6 +5,8 @@ import Typography from "../../../../shared/components/Typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { useExpensesChart } from "../../hooks/useExpensesChart";
+import { useReceiptScanner } from "../../../scanner/hooks/useReceiptScanner";
+import LoadingOverlay from "../../../../shared/components/LoadingOverlay";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import BarChart from "../../../../shared/components/BarChart";
 import { todayISO } from "../../../../shared/utils/date";
@@ -17,6 +19,12 @@ export default function Home() {
 
     const currentYear = new Date().getFullYear();
     const chart = useExpensesChart(currentYear);
+    const scanner = useReceiptScanner();
+
+    async function handleScanReceipt() {
+        const prefill = await scanner.scan();
+        if (prefill) navigation.navigate("AddRecord", { date: todayISO(), prefill });
+    }
 
     return (
         <SafeAreaView style={styles.container}>
@@ -48,6 +56,15 @@ export default function Home() {
                     <TouchableOpacity onPress={() => navigation.navigate("FinancialInsights")} style={styles.aiCard}>
                         <MaterialCommunityIcons name="lightbulb-on-outline" size={32} color={theme.colors.primary} style={styles.menuIcon} />
                         <Typography variant="h4" style={styles.aiLabel}>Insights</Typography>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        onPress={handleScanReceipt}
+                        style={styles.aiCard}
+                        accessibilityRole="button"
+                        accessibilityLabel="Ler cupom fiscal com a câmera"
+                    >
+                        <MaterialCommunityIcons name="camera-outline" size={32} color={theme.colors.primary} style={styles.menuIcon} />
+                        <Typography variant="h4" style={styles.aiLabel}>Ler cupom fiscal</Typography>
                     </TouchableOpacity>
                     <View style={styles.menuGrid}>
                         <TouchableOpacity
@@ -84,6 +101,7 @@ export default function Home() {
                     </View>
                 </View>
             </ScrollView>
+            <LoadingOverlay visible={scanner.isScanning} message="Lendo documento..." />
         </SafeAreaView>
     );
 }

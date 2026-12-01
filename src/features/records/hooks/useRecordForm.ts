@@ -6,8 +6,10 @@ import {
     TransactionRecord,
 } from "../data/recordsRepository";
 import {
+    applyRecordPrefill,
     initialRecordFormValues,
     RecordFormValues,
+    RecordPrefill,
     validateRecordForm,
 } from "../domain/recordForm";
 import { useCategoriesByType } from "../../categories/hooks/useCategories";
@@ -19,16 +21,18 @@ interface Options {
     record?: TransactionRecord;
     occurrenceDate?: string;
     initialDate?: string;
+    prefill?: RecordPrefill;
     onFinish: () => void;
 }
 
-export function useRecordForm({ record, occurrenceDate, initialDate, onFinish }: Options) {
+export function useRecordForm({ record, occurrenceDate, initialDate, prefill, onFinish }: Options) {
     const targetDate = occurrenceDate ?? record?.date;
     const isRecurring = Boolean(record?.repeat);
 
-    const [values, setValues] = useState<RecordFormValues>(() =>
-        initialRecordFormValues(record, targetDate ?? initialDate ?? todayISO())
-    );
+    const [values, setValues] = useState<RecordFormValues>(() => {
+        const initial = initialRecordFormValues(record, targetDate ?? initialDate ?? todayISO());
+        return prefill ? applyRecordPrefill(initial, prefill) : initial;
+    });
     const [pendingAction, setPendingAction] = useState<PendingAction>(null);
 
     const categories = useCategoriesByType(values.type);
@@ -129,5 +133,6 @@ export function useRecordForm({ record, occurrenceDate, initialDate, onFinish }:
         requestDelete,
         chooseScope,
         cancelScope: () => setPendingAction(null),
+        applyPrefill: (data: RecordPrefill) => setValues((current) => applyRecordPrefill(current, data)),
     };
 }

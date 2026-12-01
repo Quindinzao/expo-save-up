@@ -26,7 +26,16 @@
       "expo-font",
       "expo-sqlite",
       "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Permita o acesso à câmera para ler cupons e notas fiscais.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "expo-status-bar",
+      "./plugins/withAndroidReleaseSigning",
       [
         "expo-splash-screen",
         {

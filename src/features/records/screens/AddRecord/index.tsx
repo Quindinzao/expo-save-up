@@ -10,6 +10,8 @@ import FormFooter from "../../../../shared/components/FormFooter";
 import Header from "../../../../shared/components/Header";
 import DateField from "../../../../shared/components/DateField";
 import ChoiceModal from "../../../../shared/components/ChoiceModal";
+import LoadingOverlay from "../../../../shared/components/LoadingOverlay";
+import { useReceiptScanner } from "../../../scanner/hooks/useReceiptScanner";
 import type { AppNavigation, AppRoute } from "../../../../routes/types";
 import type { RepeatType } from "../../domain/recurrence";
 import type { RecordType } from "../../domain/recordForm";
@@ -37,8 +39,10 @@ export default function AddRecord() {
         record: route.params?.record,
         occurrenceDate: route.params?.occurrenceDate,
         initialDate: route.params?.date,
+        prefill: route.params?.prefill,
         onFinish: navigation.goBack,
     });
+    const scanner = useReceiptScanner();
     const { values, setField } = form;
     const isDeleting = form.pendingAction === "delete";
 
@@ -52,7 +56,14 @@ export default function AddRecord() {
                     icon: "trash-can-outline",
                     onPress: form.requestDelete,
                     accessibilityLabel: "Excluir registro",
-                } : undefined}
+                } : {
+                    icon: "camera-outline",
+                    onPress: async () => {
+                        const prefill = await scanner.scan();
+                        if (prefill) form.applyPrefill(prefill);
+                    },
+                    accessibilityLabel: "Ler cupom fiscal com a câmera",
+                }}
             />
 
             <FormBody>
@@ -135,6 +146,8 @@ export default function AddRecord() {
                 ]}
                 onCancel={form.cancelScope}
             />
+
+            <LoadingOverlay visible={scanner.isScanning} message="Lendo documento..." />
         </SafeAreaView>
     );
 }

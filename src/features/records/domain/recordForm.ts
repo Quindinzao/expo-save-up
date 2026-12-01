@@ -18,6 +18,24 @@ export interface RecordFormValues {
 
 export type RecordFormResult = FormResult<RecordInput>;
 
+export interface RecordPrefill {
+    name?: string;
+    amount?: number;
+    date?: string;
+    categoryId?: string;
+}
+
+export function applyRecordPrefill(values: RecordFormValues, prefill: RecordPrefill): RecordFormValues {
+    return {
+        ...values,
+        type: "outgoing",
+        name: prefill.name ?? values.name,
+        amountText: prefill.amount ? String(prefill.amount) : values.amountText,
+        date: prefill.date ?? values.date,
+        categoryId: prefill.categoryId ?? values.categoryId,
+    };
+}
+
 export function initialRecordFormValues(
     record: TransactionRecord | undefined,
     date: string
