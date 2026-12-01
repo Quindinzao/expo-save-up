@@ -7,7 +7,12 @@ module.exports = defineConfig([
     ignores: ['dist/*', 'android/*', 'ios/*'],
   },
   {
-    files: ['**/__tests__/**', 'src/test/**'],
+    rules: {
+      'react-hooks/exhaustive-deps': ['warn', { additionalHooks: '(useLiveQuery)' }],
+    },
+  },
+  {
+    files: ['**/__tests__/**', 'src/shared/test/**'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
     },

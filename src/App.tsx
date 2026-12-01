@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Font from 'expo-font';
 import { StyleSheet, View } from 'react-native';
-import { ThemeProvider } from './contexts/ThemeContext';
+import { ThemeProvider } from './shared/theme/ThemeContext';
 import { Routes } from './routes/Routes';
-import { initDatabase } from './database/db';
+import { initDatabase } from './shared/database/db';
 
 SplashScreen.preventAutoHideAsync();
 

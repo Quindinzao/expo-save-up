@@ -1,7 +1,7 @@
 import type { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { TransactionRecord } from "../database/repositories/recordsRepository";
-import type { Category } from "../database/repositories/categoryRepository";
+import type { TransactionRecord } from "../features/records/data/recordsRepository";
+import type { Category } from "../features/categories/data/categoriesRepository";
 
 export type RootStackParamList = {
     OnboardingName: undefined;
