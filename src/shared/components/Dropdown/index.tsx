@@ -8,7 +8,9 @@ import {
     StyleProp,
     ViewStyle,
     TouchableOpacityInstance,
+    useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import Typography from "../Typography";
 import { useTheme } from "../../theme/useTheme";
@@ -28,6 +30,10 @@ interface DropdownProps {
     style?: StyleProp<ViewStyle>;
 }
 
+const MAX_VISIBLE_ITEMS = 4;
+const DROPDOWN_GAP = 4;
+const SCREEN_MARGIN = 16;
+
 export default function Dropdown({
     label,
     options,
@@ -42,8 +48,21 @@ export default function Dropdown({
     const [isOpen, setIsOpen] = useState(false);
     const [dropdownLayout, setDropdownLayout] = useState({ x: 0, y: 0, width: 0, height: 0 });
     const triggerRef = useRef<TouchableOpacityInstance>(null);
+    const listRef = useRef<FlatList<DropdownOption>>(null);
+    const { height: windowHeight } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
 
     const selectedOption = options.find((opt) => opt.value === value);
+
+    const itemHeight = theme.spacing.s48 + theme.spacing.s01;
+    const contentHeight = options.length * itemHeight + theme.spacing.s01;
+    const preferredHeight = Math.min(contentHeight, itemHeight * MAX_VISIBLE_ITEMS + theme.spacing.s01);
+    const triggerBottom = dropdownLayout.y + dropdownLayout.height + DROPDOWN_GAP;
+    const spaceBelow = windowHeight - insets.bottom - SCREEN_MARGIN - triggerBottom;
+    const spaceAbove = dropdownLayout.y - DROPDOWN_GAP - insets.top - SCREEN_MARGIN;
+    const opensUpward = dropdownLayout.y + dropdownLayout.height / 2 > windowHeight / 2;
+    const maxHeight = Math.max(itemHeight, Math.min(preferredHeight, opensUpward ? spaceAbove : spaceBelow));
+    const isScrollable = contentHeight > maxHeight;
 
     const handleOpen = useCallback(() => {
         triggerRef.current?.measureInWindow((x, y, width, height) => {
@@ -98,16 +117,27 @@ export default function Dropdown({
                         style={[
                             styles.dropdown,
                             {
-                                top: dropdownLayout.y + dropdownLayout.height + 4,
                                 left: dropdownLayout.x,
                                 width: dropdownLayout.width,
+                                maxHeight,
                             },
+                            opensUpward
+                                ? { bottom: windowHeight - dropdownLayout.y + DROPDOWN_GAP }
+                                : { top: triggerBottom },
                         ]}
                     >
                         <FlatList
+                            ref={listRef}
                             data={options}
                             keyExtractor={(item) => item.value}
-                            scrollEnabled={options.length > 6}
+                            scrollEnabled={isScrollable}
+                            showsVerticalScrollIndicator={isScrollable}
+                            persistentScrollbar={isScrollable}
+                            nestedScrollEnabled
+                            bounces={false}
+                            onLayout={() => {
+                                if (isScrollable) listRef.current?.flashScrollIndicators();
+                            }}
                             ItemSeparatorComponent={() => <View style={styles.separator} />}
                             renderItem={({ item }) => (
                                 <TouchableOpacity
