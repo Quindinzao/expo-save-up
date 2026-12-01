@@ -44,7 +44,7 @@ export default function MonthlyRecords() {
     const [monthTotals, setMonthTotals] = useState({ income: 0, outcome: 0 });
 
     const loadData = useCallback(() => {
-        const monthStr = selectedDate.toISOString().slice(0, 7);
+        const monthStr = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}`;
         const daysResult = recordsRepository.getDaysByMonth(monthStr);
         const totals = recordsRepository.getTotalsByMonth(monthStr);
 
@@ -59,9 +59,7 @@ export default function MonthlyRecords() {
     );
 
     const changeMonth = (offset: number) => {
-        const newDate = new Date(selectedDate);
-        newDate.setMonth(newDate.getMonth() + offset);
-        setSelectedDate(newDate);
+        setSelectedDate(new Date(selectedDate.getFullYear(), selectedDate.getMonth() + offset, 1));
     };
 
     const monthLabel = selectedDate.toLocaleString("pt-BR", { month: "long" });

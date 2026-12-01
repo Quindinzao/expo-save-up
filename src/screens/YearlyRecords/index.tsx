@@ -23,8 +23,7 @@ function formatCurrency(value: number): string {
 }
 
 function getMonthName(monthIndex: number): string {
-    const date = new Date();
-    date.setMonth(monthIndex);
+    const date = new Date(2000, monthIndex, 1);
 
     const month = date.toLocaleString("pt-BR", { month: "long" });
 

@@ -54,13 +54,10 @@ export default function AddRecord() {
     useEffect(() => {
         const cats = categoriesRepository.getByType(type);
         setCategoryOptions(cats.map((c) => ({ label: c.name, value: c.id })));
-        
-        // Se estivermos editando e o tipo não mudou, mantém a categoria atual
-        if (editingRecord && editingRecord.type === type && !categoryId) {
-            setCategoryId(editingRecord.category_id);
-        } else if (cats.length > 0 && !categoryId) {
-            setCategoryId(cats[0].id);
-        }
+
+        setCategoryId((current: any) =>
+            cats.some((c) => c.id === current) ? current : (cats[0]?.id ?? "")
+        );
     }, [type]);
 
     function handleSaveRecord() {

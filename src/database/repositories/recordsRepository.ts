@@ -3,6 +3,57 @@ import { createBaseRepository } from "./baseRepository";
 
 const base = createBaseRepository("records", db);
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+const OCCURS_ON_DATE_SQL = `(
+          r.date = ?1
+          OR (r.repeat = 'daily' AND r.date <= ?1 AND (r.repeat_until IS NULL OR r.repeat_until >= ?1))
+          OR (r.repeat IN ('monthly', 'yearly') AND r.date <= ?1 AND (r.repeat_until IS NULL OR r.repeat_until >= ?1)
+              AND (r.repeat = 'monthly' OR strftime('%m', r.date) = strftime('%m', ?1))
+              AND CAST(strftime('%d', ?1) AS INTEGER) = MIN(
+                  CAST(strftime('%d', r.date) AS INTEGER),
+                  CAST(strftime('%d', ?1, 'start of month', '+1 month', '-1 day') AS INTEGER)))
+        )`;
+
+/**
+ * Retorna os dias (1..31) do mês `month` ("YYYY-MM") em que o registro ocorre.
+ * Repetições mensais/anuais em dias inexistentes no mês caem no último dia do mês.
+ */
+export function getOccurrenceDaysInMonth(
+    r: Pick<TransactionRecord, "date" | "repeat" | "repeat_until">,
+    month: string
+): number[] {
+    const [year, targetMonth] = month.split("-").map(Number);
+    const lastDay = new Date(year, targetMonth, 0).getDate();
+    const [, rMonth, rDay] = r.date.split("-").map(Number);
+
+    const isActiveOn = (day: number) => {
+        const dateStr = `${month}-${pad2(day)}`;
+        return r.date <= dateStr && (!r.repeat_until || r.repeat_until >= dateStr);
+    };
+
+    switch (r.repeat) {
+        case "daily": {
+            const days: number[] = [];
+            for (let d = 1; d <= lastDay; d++) {
+                if (isActiveOn(d)) days.push(d);
+            }
+            return days;
+        }
+        case "monthly": {
+            const day = Math.min(rDay, lastDay);
+            return isActiveOn(day) ? [day] : [];
+        }
+        case "yearly": {
+            if (rMonth !== targetMonth) return [];
+            const day = Math.min(rDay, lastDay);
+            return isActiveOn(day) ? [day] : [];
+        }
+        default:
+            return r.date.startsWith(`${month}-`) ? [rDay] : [];
+    }
+}
+
 export interface TransactionRecord {
     id: string;
     user_id: string;
@@ -85,12 +136,9 @@ export const recordsRepository = {
             `SELECT r.*, c.name as category_name, c.icon as category_icon, c.color as category_color
        FROM records r
        LEFT JOIN categories c ON r.category_id = c.id
-       WHERE r.date = ?
-          OR (r.repeat = 'daily' AND r.date <= ? AND (r.repeat_until IS NULL OR r.repeat_until >= ?))
-          OR (r.repeat = 'monthly' AND strftime('%d', r.date) = strftime('%d', ?) AND r.date <= ? AND (r.repeat_until IS NULL OR r.repeat_until >= ?))
-          OR (r.repeat = 'yearly' AND strftime('%m-%d', r.date) = strftime('%m-%d', ?) AND r.date <= ? AND (r.repeat_until IS NULL OR r.repeat_until >= ?))
+       WHERE ${OCCURS_ON_DATE_SQL}
        ORDER BY r.created_at DESC`,
-            [date, date, date, date, date, date, date, date, date]
+            [date]
         );
     },
 
@@ -104,15 +152,11 @@ export const recordsRepository = {
     },
 
     getTotalByDate: (date: string, type?: "incoming" | "outgoing") => {
-        let query = `SELECT SUM(amount) as total FROM records WHERE (date = ?
-          OR (repeat = 'daily' AND date <= ? AND (repeat_until IS NULL OR repeat_until >= ?))
-          OR (repeat = 'monthly' AND strftime('%d', date) = strftime('%d', ?) AND date <= ? AND (repeat_until IS NULL OR repeat_until >= ?))
-          OR (repeat = 'yearly' AND strftime('%m-%d', date) = strftime('%m-%d', ?) AND date <= ? AND (repeat_until IS NULL OR repeat_until >= ?)))`;
-
-        const params: any[] = [date, date, date, date, date, date, date, date, date];
+        let query = `SELECT SUM(r.amount) as total FROM records r WHERE ${OCCURS_ON_DATE_SQL}`;
+        const params: any[] = [date];
 
         if (type) {
-            query += " AND type = ?";
+            query += " AND r.type = ?2";
             params.push(type);
         }
 
@@ -129,33 +173,9 @@ export const recordsRepository = {
 
         let income = 0;
         let outcome = 0;
-        const [targetYear, targetMonth] = month.split("-").map(Number);
-        const lastDay = new Date(targetYear, targetMonth, 0).getDate();
-        const endOfMonth = `${month}-${String(lastDay).padStart(2, "0")}`;
 
         for (const r of records) {
-            const [rYear, rMonth, rDay] = r.date.split("-").map(Number);
-            let occurrences = 0;
-
-            if (!r.repeat) {
-                if (r.date.startsWith(month)) occurrences = 1;
-            } else if (r.repeat === "monthly") {
-                const occurrence = `${month}-${String(rDay).padStart(2, "0")}`;
-                if (r.date <= occurrence && occurrence <= endOfMonth && (!r.repeat_until || r.repeat_until >= occurrence)) {
-                    occurrences = 1;
-                }
-            } else if (r.repeat === "yearly") {
-                const occurrence = `${month}-${String(rDay).padStart(2, "0")}`;
-                if (r.date <= occurrence && rMonth === targetMonth && occurrence <= endOfMonth && (!r.repeat_until || r.repeat_until >= occurrence)) {
-                    occurrences = 1;
-                }
-            } else if (r.repeat === "daily") {
-                if (r.date <= endOfMonth && (!r.repeat_until || r.repeat_until >= `${month}-01`)) {
-                    const startDay = r.date.startsWith(month) ? rDay : 1;
-                    const endDay = r.repeat_until && r.repeat_until.startsWith(month) ? Number(r.repeat_until.split('-')[2]) : lastDay;
-                    occurrences = Math.max(0, Math.min(lastDay, endDay) - startDay + 1);
-                }
-            }
+            const occurrences = getOccurrenceDaysInMonth(r, month).length;
 
             if (r.type === "incoming") {
                 income += r.amount * occurrences;
@@ -173,34 +193,16 @@ export const recordsRepository = {
             [month]
         );
 
-        const [targetYear, targetMonth] = month.split("-").map(Number);
-        const lastDay = new Date(targetYear, targetMonth, 0).getDate();
         const dayTotals: { [key: string]: { income: number; outcome: number } } = {};
 
-        for (let d = 1; d <= lastDay; d++) {
-            const dateStr = `${month}-${String(d).padStart(2, "0")}`;
-
-            for (const r of records) {
-                const [rYear, rMonth, rDay] = r.date.split("-").map(Number);
-                let isMatch = false;
-
-                if (!r.repeat) {
-                    if (r.date === dateStr) isMatch = true;
-                } else if (r.repeat === "monthly") {
-                    if (r.date <= dateStr && rDay === d && (!r.repeat_until || r.repeat_until >= dateStr)) isMatch = true;
-                } else if (r.repeat === "yearly") {
-                    if (r.date <= dateStr && rMonth === targetMonth && rDay === d && (!r.repeat_until || r.repeat_until >= dateStr)) isMatch = true;
-                } else if (r.repeat === "daily") {
-                    if (r.date <= dateStr && (!r.repeat_until || r.repeat_until >= dateStr)) isMatch = true;
-                }
-
-                if (isMatch) {
-                    if (!dayTotals[dateStr]) dayTotals[dateStr] = { income: 0, outcome: 0 };
-                    if (r.type === "incoming") {
-                        dayTotals[dateStr].income += r.amount;
-                    } else {
-                        dayTotals[dateStr].outcome += r.amount;
-                    }
+        for (const r of records) {
+            for (const day of getOccurrenceDaysInMonth(r, month)) {
+                const dateStr = `${month}-${pad2(day)}`;
+                if (!dayTotals[dateStr]) dayTotals[dateStr] = { income: 0, outcome: 0 };
+                if (r.type === "incoming") {
+                    dayTotals[dateStr].income += r.amount;
+                } else {
+                    dayTotals[dateStr].outcome += r.amount;
                 }
             }
         }
@@ -240,35 +242,10 @@ export const recordsRepository = {
             [month]
         );
 
-        const [targetYear, targetMonth] = month.split("-").map(Number);
-        const lastDay = new Date(targetYear, targetMonth, 0).getDate();
-        const endOfMonth = `${month}-${String(lastDay).padStart(2, "0")}`;
-
         const monthRecords: any[] = [];
 
         for (const r of records) {
-            const [rYear, rMonth, rDay] = r.date.split("-").map(Number);
-            let occurrences = 0;
-
-            if (!r.repeat) {
-                if (r.date.startsWith(month)) occurrences = 1;
-            } else if (r.repeat === "monthly") {
-                const occurrence = `${month}-${String(rDay).padStart(2, "0")}`;
-                if (r.date <= occurrence && occurrence <= endOfMonth && (!r.repeat_until || r.repeat_until >= occurrence)) {
-                    occurrences = 1;
-                }
-            } else if (r.repeat === "yearly") {
-                const occurrence = `${month}-${String(rDay).padStart(2, "0")}`;
-                if (r.date <= occurrence && rMonth === targetMonth && occurrence <= endOfMonth && (!r.repeat_until || r.repeat_until >= occurrence)) {
-                    occurrences = 1;
-                }
-            } else if (r.repeat === "daily") {
-                if (r.date <= endOfMonth && (!r.repeat_until || r.repeat_until >= `${month}-01`)) {
-                    const startDay = r.date.startsWith(month) ? rDay : 1;
-                    const endDay = r.repeat_until && r.repeat_until.startsWith(month) ? Number(r.repeat_until.split('-')[2]) : lastDay;
-                    occurrences = Math.max(0, Math.min(lastDay, endDay) - startDay + 1);
-                }
-            }
+            const occurrences = getOccurrenceDaysInMonth(r, month).length;
 
             if (occurrences > 0) {
                 monthRecords.push({
