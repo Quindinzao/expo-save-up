@@ -7,6 +7,7 @@ import {
     FlatList,
     StyleProp,
     ViewStyle,
+    TouchableOpacityInstance,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import Typography from "../Typography";
@@ -40,7 +41,7 @@ export default function Dropdown({
 
     const [isOpen, setIsOpen] = useState(false);
     const [dropdownLayout, setDropdownLayout] = useState({ x: 0, y: 0, width: 0, height: 0 });
-    const triggerRef = useRef<View>(null);
+    const triggerRef = useRef<TouchableOpacityInstance>(null);
 
     const selectedOption = options.find((opt) => opt.value === value);
 
